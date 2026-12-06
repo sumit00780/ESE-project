@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { LANGUAGES, DEFAULT_LANGUAGE } from "../../constants/editorConfig";
+import { executeCode } from "../../services/executionService";
 
 function CodeEditor() {
 
@@ -59,9 +60,27 @@ function CodeEditor() {
     setOutput("Running your code...");
 
     try {
-      setOutput("Backend integration is coming in Step 9.");
+      const result = await executeCode({ code, language, input });
+      const messages = [
+        result.compile?.stdout,
+        result.compile?.stderr,
+        result.run?.stdout,
+        result.run?.stderr,
+      ].filter((message) => typeof message === "string" && message.length > 0);
+
+      if (messages.length) {
+        setOutput(messages.join(""));
+      } else if (result.run?.code !== undefined && result.run.code !== 0) {
+        setOutput(`Program exited with code ${result.run.code}.`);
+      } else {
+        setOutput("Program finished with no output.");
+      }
     } catch (error) {
-      setOutput("Something went wrong.");
+      setOutput(
+        error.response?.data?.error ||
+          error.message ||
+          "Code execution failed."
+      );
     } finally {
       setLoading(false);
     }
