@@ -1,7 +1,11 @@
+
 require("dotenv").config();
 
 const express = require("express");
+
 const codeRoutes = require("./routes/codeRoutes");
+const traceRoutes = require("./routes/traceRoutes");
+
 const errorMiddleware = require("./middleware/errorMiddleware");
 
 const app = express();
@@ -12,7 +16,12 @@ app.get("/", (req, res) => {
     res.send("Hello World!");
 });
 
+// Existing Piston execution route
 app.use("/api/code", codeRoutes);
+
+// New Python tracing route
+app.use("/api/trace", traceRoutes);
+
 app.use(errorMiddleware);
 
 const port = Number(process.env.PORT) || 3000;

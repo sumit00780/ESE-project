@@ -1,0 +1,167 @@
+
+.arrayVisualizer {
+  width: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+  color: #e5e7eb;
+  background: #1b1d23;
+  border: 1px solid #30343d;
+  border-radius: 10px;
+}
+
+.visualizerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.visualizerHeader h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.visualizerVariableName {
+  color: #9299a6;
+  font-size: 13px;
+}
+
+.arrayMetadata {
+  padding: 7px 12px;
+  color: #93c5fd;
+  background: #263449;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.arrayElements {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.arrayElement {
+  min-width: 75px;
+  overflow: hidden;
+  text-align: center;
+  background: #252a33;
+  border: 1px solid #3a414d;
+  border-radius: 8px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.arrayElementValue {
+  padding: 18px 12px;
+  color: #e5e7eb;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.arrayElementIndex {
+  padding: 7px 5px;
+  color: #9ca3af;
+  background: #171a20;
+  border-top: 1px solid #3a414d;
+  font-size: 11px;
+}
+
+.arrayElementActive {
+  background: #183d30;
+  border: 2px solid #22c55e;
+  transform: translateY(-4px);
+}
+
+.arrayElementActive .arrayElementValue {
+  color: #86efac;
+}
+
+.visualizerEmpty {
+  padding: 30px;
+  color: #9299a6;
+  text-align: center;
+  border: 1px dashed #555d6b;
+  border-radius: 8px;
+}
+
+/* Recursion Tree */
+
+.recursionTree {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0;
+  overflow-x: auto;
+}
+
+.recursionNodeWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recursionNode {
+  min-width: 220px;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #3a3a3a);
+  border-radius: 10px;
+  background: var(--panel-bg, #1e1e1e);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.recursionNodeActive {
+  border: 2px solid #3b82f6;
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.recursionNodeReturned {
+  border-color: #22c55e;
+}
+
+.recursionNodeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.recursionNodeHeader span {
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+.recursionArguments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.recursionArguments span {
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.12);
+  font-size: 12px;
+  font-family: monospace;
+}
+
+.recursionReturn {
+  margin-top: 10px;
+  color: #22c55e;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+.recursionEmpty {
+  padding: 20px;
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+}

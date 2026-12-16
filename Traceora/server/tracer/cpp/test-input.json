@@ -1,0 +1,4 @@
+{
+  "code": "#include <iostream>\nint add(int a, int b) {\n    int result = a + b;\n    return result;\n}\nint main() {\n    int x = 10;\n    int y = 20;\n    int total = add(x, y);\n    std::cout << total << std::endl;\n    return 0;\n}",
+  "input": ""
+}

@@ -1,0 +1,5 @@
+{
+  "code": "function factorial(n) {\n  if (n <= 1) {\n    return 1;\n  }\n  return n * factorial(n - 1);\n}\nconsole.log(factorial(4));",
+  "language": "javascript",
+  "input": ""
+}
