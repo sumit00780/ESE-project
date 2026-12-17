@@ -1,441 +1,511 @@
+import ast
+import io
 import json
-import os
-import subprocess
+import math
 import sys
-import tempfile
 import traceback
+from contextlib import redirect_stderr, redirect_stdout
 
+MAX_EVENTS = 1000
+MAX_OUTPUT_CHARS = 10000
 MAX_CODE_LENGTH = 50000
 MAX_INPUT_LENGTH = 20000
-MAX_EVENTS = 500
-MAX_OUTPUT_LENGTH = 10000
-COMPILE_TIMEOUT = 20
-DEBUG_TIMEOUT = 15
+MAX_COLLECTION_ITEMS = 50
+MAX_OBJECT_FIELDS = 25
 
 
-def make_result(
-    status,
-    events=None,
-    truncated=False,
-    output="",
-    error_output="",
-    error=None
-):
-    events = events or {}
-
-    return {
-        "status": status,
-        "events": events.get("events", []),
-        "eventCount": len(events.get("events", [])),
-        "truncated": events.get("truncated", truncated),
-        "output": output[:MAX_OUTPUT_LENGTH],
-        "errorOutput": error_output[:MAX_OUTPUT_LENGTH],
-        "outputTruncated": (
-            len(output) > MAX_OUTPUT_LENGTH
-            or len(error_output) > MAX_OUTPUT_LENGTH
-        ),
-        "error": error
-    }
+def detect_type_name(value):
+    if value is None:
+        return "NoneType"
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int):
+        return "int"
+    if isinstance(value, float):
+        return "float"
+    if isinstance(value, str):
+        return "str"
+    if isinstance(value, list):
+        return "list"
+    if isinstance(value, tuple):
+        return "tuple"
+    if isinstance(value, dict):
+        return "dict"
+    if isinstance(value, set):
+        return "set"
+    return type(value).__name__
 
 
-def create_gdb_script(
-    script_path,
-    source_path,
-    input_path,
-    output_path,
-    error_path,
-    events_path
-):
-    gdb_python = r'''
-import gdb
-import json
+def serialize_value(value, depth=0, seen=None, max_depth=6):
+    """Convert Python runtime values into JSON-safe structures with cycle safety."""
+    if seen is None:
+        seen = set()
 
-MAX_EVENTS = 500
-events = []
-truncated = False
+    if value is None or isinstance(value, (bool, int)):
+        return value
 
-SOURCE_PATH = SOURCE_PATH_VALUE
-EVENTS_PATH = EVENTS_PATH_VALUE
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
 
+    if isinstance(value, str):
+        return value[:200]
 
-def save_events():
-    try:
-        with open(EVENTS_PATH, "w") as events_file:
-            json.dump({
-                "events": events,
-                "truncated": truncated
-            }, events_file)
-    except Exception:
-        pass
+    if callable(value) and not hasattr(value, "__dict__"):
+        return f"<function {getattr(value, '__name__', 'anonymous')}>"
 
+    obj_id = id(value)
+    if obj_id in seen:
+        return "<circular>"
 
-def serialize_value(value, depth=0):
-    try:
-        value_type = value.type.strip_typedefs()
-        type_code = value_type.code
-
-        if depth >= 3:
-            return "<" + str(value_type) + ">"
-
-        if type_code == gdb.TYPE_CODE_BOOL:
-            return bool(int(value))
-
-        if type_code == gdb.TYPE_CODE_INT:
-            return int(value)
-
-        if type_code == gdb.TYPE_CODE_ENUM:
-            return int(value)
-
-        if type_code == gdb.TYPE_CODE_FLT:
-            return float(value)
-
-        if type_code == gdb.TYPE_CODE_ARRAY:
-            items = []
-            count = min(len(value), 20)
-
-            for index in range(count):
-                items.append(serialize_value(value[index], depth + 1))
-
-            return items
-
-        if type_code == gdb.TYPE_CODE_STRUCT:
-            result = {}
-
-            for field in value_type.fields()[:20]:
-                if field.name:
-                    try:
-                        result[field.name] = serialize_value(
-                            value[field.name],
-                            depth + 1
-                        )
-                    except Exception:
-                        result[field.name] = "<unavailable>"
-
-            return result
-
-        if type_code == gdb.TYPE_CODE_PTR:
-            if int(value) == 0:
-                return None
-
-            try:
-                target_type = value_type.target().strip_typedefs()
-
-                if target_type.code == gdb.TYPE_CODE_INT:
-                    if str(target_type) in ("char", "signed char"):
-                        return value.string(errors="replace")[:200]
-            except Exception:
-                pass
-
-            return str(value)
-
-        return str(value)[:200]
-
-    except Exception:
-        try:
-            return str(value)[:200]
-        except Exception:
-            return "<unavailable>"
-
-
-def capture_variables(frame):
-    variables = {}
-
-    try:
-        block = frame.block()
-
-        while block is not None:
-            for symbol in block:
-                try:
-                    if not (symbol.is_variable or symbol.is_argument):
-                        continue
-
-                    name = symbol.name
-
-                    if not name or name in variables:
-                        continue
-
-                    try:
-                        variables[name] = serialize_value(
-                            frame.read_var(name)
-                        )
-                    except Exception:
-                        variables[name] = "<unavailable>"
-
-                except Exception:
-                    continue
-
-            block = block.superblock
-
-    except Exception:
-        pass
-
-    return variables
-
-
-class TraceBreakpoint(gdb.Breakpoint):
-
-    def stop(self):
-        global truncated
-
-        try:
-            frame = gdb.selected_frame()
-            line_number = frame.find_sal().line
-
-            if not line_number:
-                return False
-
-            if len(events) >= MAX_EVENTS:
-                truncated = True
-                save_events()
-                return False
-
-            source = ""
-
-            try:
-                with open(SOURCE_PATH, "r") as source_file:
-                    source_lines = source_file.readlines()
-
-                if 1 <= line_number <= len(source_lines):
-                    source = source_lines[line_number - 1].strip()
-            except Exception:
-                pass
-
-            events.append({
-                "step": len(events) + 1,
-                "type": "line",
-                "line": line_number,
-                "function": frame.name() or "unknown",
-                "source": source,
-                "variables": capture_variables(frame)
-            })
-
-            save_events()
-
-        except Exception:
-            pass
-
-        return False
-
-
-try:
-    with open(SOURCE_PATH, "r") as source_file:
-        source_lines = source_file.readlines()
-
-    for line_number, source_line in enumerate(source_lines, start=1):
-        if not source_line.strip():
-            continue
-
-        try:
-            TraceBreakpoint(
-                SOURCE_PATH + ":" + str(line_number),
-                internal=True
-            )
-        except gdb.error:
-            pass
-
-except Exception:
-    pass
-
-save_events()
-'''
-
-    replacements = {
-        "SOURCE_PATH_VALUE": repr(source_path),
-        "EVENTS_PATH_VALUE": repr(events_path)
-    }
-
-    for placeholder, value in replacements.items():
-        gdb_python = gdb_python.replace(placeholder, value)
-
-    with open(script_path, "w") as script_file:
-        script_file.write(gdb_python)
-
-    return (
-        "python exec(open("
-        + repr(script_path)
-        + ").read())"
+    is_chain_node = hasattr(value, "__dict__") and bool(
+        {"next", "left", "right", "children"} & set(vars(value).keys())
     )
+    effective_max = max(max_depth, 30) if is_chain_node else max_depth
+
+    if depth >= effective_max:
+        return "<max depth>"
+
+    if isinstance(value, (list, tuple)):
+        seen.add(obj_id)
+        try:
+            items = [serialize_value(item, depth + 1, seen, effective_max) for item in value[:MAX_COLLECTION_ITEMS]]
+            if len(value) > MAX_COLLECTION_ITEMS:
+                items.append("<truncated>")
+            return items
+        finally:
+            seen.remove(obj_id)
+
+    if isinstance(value, set):
+        seen.add(obj_id)
+        try:
+            items = [serialize_value(item, depth + 1, seen, effective_max) for item in list(value)[:MAX_COLLECTION_ITEMS]]
+            return {"__type__": "set", "values": items}
+        finally:
+            seen.remove(obj_id)
+
+    if type(value).__name__ == "deque":
+        seen.add(obj_id)
+        try:
+            items = [serialize_value(item, depth + 1, seen, effective_max) for item in list(value)[:MAX_COLLECTION_ITEMS]]
+            return {"__type__": "deque", "values": items}
+        finally:
+            seen.remove(obj_id)
+
+    if type(value).__name__ == "PriorityQueue":
+        seen.add(obj_id)
+        try:
+            raw_q = getattr(value, "queue", [])
+            items = [serialize_value(item, depth + 1, seen, effective_max) for item in list(raw_q)[:MAX_COLLECTION_ITEMS]]
+            return {"__type__": "heap", "values": items}
+        finally:
+            seen.remove(obj_id)
+
+    if isinstance(value, dict):
+        seen.add(obj_id)
+        try:
+            result = {}
+            for key, item in list(value.items())[:MAX_COLLECTION_ITEMS]:
+                if isinstance(key, (str, int, float, bool)) or key is None:
+                    result[str(key)] = serialize_value(item, depth + 1, seen, effective_max)
+            return result
+        finally:
+            seen.remove(obj_id)
+
+    if hasattr(value, "__dict__"):
+        seen.add(obj_id)
+        try:
+            result = {"__class__": type(value).__name__, "__id__": obj_id}
+            for attr, attr_val in list(vars(value).items())[:MAX_OBJECT_FIELDS]:
+                if not str(attr).startswith("__"):
+                    result[str(attr)] = serialize_value(attr_val, depth + 1, seen, effective_max)
+            return result
+        finally:
+            seen.remove(obj_id)
+
+    return f"<{type(value).__name__}>"
 
 
-def trace_cpp(payload):
+def is_user_value(value):
+    if value is None or isinstance(value, (bool, int, float, str, list, tuple, dict, set)):
+        return True
+    mod = getattr(type(value), "__module__", "")
+    if mod == "builtins":
+        return type(value).__name__ in ("deque",)
+    if callable(value) and not hasattr(value, "__dict__"):
+        return False
+    return mod == "__main__" or hasattr(value, "__dict__") or type(value).__name__ == "deque"
+
+
+def extract_variables(raw_locals, raw_globals, is_module):
+    local_vars = {}
+    global_vars = {}
+    types = {}
+
+    for name, val in raw_globals.items():
+        if name.startswith("__") or not is_user_value(val):
+            continue
+        if callable(val) and not hasattr(val, "__dict__"):
+            continue
+        global_vars[name] = serialize_value(val)
+        types[name] = detect_type_name(val)
+
+    if not is_module:
+        for name, val in raw_locals.items():
+            if name.startswith("__") or not is_user_value(val):
+                continue
+            if callable(val) and not hasattr(val, "__dict__"):
+                continue
+            local_vars[name] = serialize_value(val)
+            types[name] = detect_type_name(val)
+
+    merged = {**global_vars, **local_vars} if not is_module else dict(global_vars)
+    return merged, local_vars if not is_module else dict(global_vars), global_vars, types
+
+
+def analyze_ast(code):
+    """Extract loop header lines, conditional lines, and function parameter names."""
+    tree = ast.parse(code, filename="<user_code>", mode="exec")
+    loop_lines = {}
+    if_lines = {}
+    func_params = {}
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            loop_lines[node.lineno] = {
+                "kind": "for" if isinstance(node, (ast.For, ast.AsyncFor)) else "while",
+                "endLine": getattr(node, "end_lineno", node.lineno),
+                "bodyStart": node.body[0].lineno if node.body else node.lineno,
+                "bodyEnd": getattr(node.body[-1], "end_lineno", node.lineno) if node.body else node.lineno,
+            }
+        elif isinstance(node, ast.If):
+            if_lines[node.lineno] = {
+                "bodyStart": node.body[0].lineno if node.body else node.lineno,
+                "bodyEnd": getattr(node.body[-1], "end_lineno", node.lineno) if node.body else node.lineno,
+                "hasElse": bool(node.orelse),
+                "elseStart": node.orelse[0].lineno if node.orelse else None,
+            }
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            params = [arg.arg for arg in node.args.posonlyargs + node.args.args + node.args.kwonlyargs]
+            if node.args.vararg:
+                params.append(node.args.vararg.arg)
+            if node.args.kwarg:
+                params.append(node.args.kwarg.arg)
+            func_params[(node.name, node.lineno)] = params
+
+    return loop_lines, if_lines, func_params
+
+
+class LimitedOutput(io.StringIO):
+    def __init__(self, limit):
+        super().__init__()
+        self.limit = limit
+        self.truncated = False
+
+    def write(self, text):
+        remaining = self.limit - len(self.getvalue())
+        if remaining <= 0:
+            self.truncated = True
+            return len(text)
+        if len(text) > remaining:
+            super().write(text[:remaining])
+            self.truncated = True
+        else:
+            super().write(text)
+        return len(text)
+
+
+def run_trace(payload):
     code = payload.get("code", "")
     user_input = payload.get("input", "")
 
     if not isinstance(code, str) or not code.strip():
         raise ValueError("Code must be a non-empty string.")
-
     if len(code) > MAX_CODE_LENGTH:
         raise ValueError("Code exceeds the 50,000 character limit.")
-
     if not isinstance(user_input, str):
         raise ValueError("Input must be a string.")
-
     if len(user_input) > MAX_INPUT_LENGTH:
         raise ValueError("Input exceeds the 20,000 character limit.")
 
-    with tempfile.TemporaryDirectory(prefix="traceora_") as temp_dir:
-        source_path = os.path.join(temp_dir, "program.cpp")
-        executable_path = os.path.join(temp_dir, "program")
-        input_path = os.path.join(temp_dir, "input.txt")
-        output_path = os.path.join(temp_dir, "output.txt")
-        error_path = os.path.join(temp_dir, "error.txt")
-        events_path = os.path.join(temp_dir, "events.json")
-        script_path = os.path.join(temp_dir, "gdb_trace.py")
+    try:
+        loop_lines, if_lines, func_params = analyze_ast(code)
+    except SyntaxError as err:
+        return {
+            "status": "error",
+            "events": [],
+            "eventCount": 0,
+            "truncated": False,
+            "output": "",
+            "errorOutput": f"SyntaxError: {err.msg} (line {err.lineno})",
+            "outputTruncated": False,
+            "error": {
+                "type": "SyntaxError",
+                "message": f"{err.msg} (line {err.lineno})",
+                "line": err.lineno,
+            },
+        }
 
-        with open(source_path, "w") as source_file:
-            source_file.write(code)
+    events = []
+    truncated = False
+    source_lines = code.splitlines()
 
-        with open(input_path, "w") as input_file:
-            input_file.write(user_input)
+    next_call_id = 1
+    frame_to_call = {}
+    call_stack = []
+    loop_iterations = {}
+    active_loops = {}
+    pending_if = {}
 
-        with open(output_path, "w") as output_file:
-            output_file.write("")
+    def finalize_pending_if(call_key, next_line):
+        info = pending_if.pop(call_key, None)
+        if not info:
+            return
+        idx, spec = info
+        entered_body = spec["bodyStart"] <= next_line <= spec["bodyEnd"]
+        events[idx]["metadata"]["conditionResult"] = entered_body
+        events[idx]["metadata"]["branch"] = "if" if entered_body else ("else" if spec["hasElse"] else "skip")
 
-        with open(error_path, "w") as error_file:
-            error_file.write("")
+    def trace_function(frame, event, arg):
+        nonlocal truncated, next_call_id
 
-        with open(events_path, "w") as events_file:
-            json.dump({"events": [], "truncated": False}, events_file)
+        if frame.f_code.co_filename != "<user_code>":
+            return None
 
-        compile_command = [
-            "g++",
-            "-std=c++17",
-            "-O0",
-            "-g",
-            "-fno-omit-frame-pointer",
-            source_path,
-            "-o",
-            executable_path
-        ]
+        func_name = frame.f_code.co_name
+        is_module = func_name == "<module>"
 
-        try:
-            compile_result = subprocess.run(
-                compile_command,
-                capture_output=True,
-                text=True,
-                timeout=COMPILE_TIMEOUT
+        # Skip internal comprehension frames so trace stays readable
+        if not is_module and func_name.startswith("<"):
+            return None
+
+        if len(events) >= MAX_EVENTS:
+            truncated = True
+            return None
+
+        if event not in ("line", "call", "return", "exception"):
+            return trace_function
+
+        line_number = frame.f_lineno
+        source_line = source_lines[line_number - 1].strip() if 0 < line_number <= len(source_lines) else ""
+        frame_key = id(frame)
+
+        # Ignore top-level <module> call/return wrapper events, keep its line events
+        if is_module and event in ("call", "return"):
+            return trace_function
+
+        if event == "call":
+            parent_call = call_stack[-1] if call_stack else None
+            call_id = next_call_id
+            next_call_id += 1
+            call_info = {
+                "callId": call_id,
+                "parentCallId": parent_call["callId"] if parent_call else None,
+                "depth": len(call_stack) + 1,
+                "function": func_name,
+            }
+            frame_to_call[frame_key] = call_info
+            call_stack.append(call_info)
+            active_loops[call_id] = []
+
+            merged, local_vars, global_vars, types = extract_variables(
+                frame.f_locals, frame.f_globals, False
             )
-        except subprocess.TimeoutExpired:
-            return make_result(
-                "error",
-                error={
-                    "type": "CompilationTimeout",
-                    "message": "C++ compilation exceeded the time limit."
-                }
-            )
 
-        if compile_result.returncode != 0:
-            return make_result(
-                "error",
-                error_output=compile_result.stderr,
-                error={
-                    "type": "CompilationError",
-                    "message": "C++ compilation failed."
-                }
-            )
+            param_names = func_params.get((func_name, frame.f_code.co_firstlineno))
+            if param_names is not None:
+                arguments = {p: local_vars[p] for p in param_names if p in local_vars}
+            else:
+                arguments = dict(local_vars)
 
-        gdb_command = create_gdb_script(
-            script_path,
-            source_path,
-            input_path,
-            output_path,
-            error_path,
-            events_path
+            events.append({
+                "step": len(events) + 1,
+                "type": "call",
+                "line": line_number,
+                "source": source_line,
+                "function": func_name,
+                "callId": call_id,
+                "parentCallId": call_info["parentCallId"],
+                "depth": call_info["depth"],
+                "arguments": arguments,
+                "variables": merged,
+                "scopes": {"local": local_vars, "global": global_vars},
+                "types": types,
+                "metadata": {},
+            })
+            return trace_function
+
+        call_info = frame_to_call.get(frame_key)
+        call_id = call_info["callId"] if call_info else None
+        parent_call_id = call_info["parentCallId"] if call_info else (
+            call_stack[-1]["callId"] if (is_module and call_stack) else None
+        )
+        depth = call_info["depth"] if call_info else 0
+        display_func = "main" if is_module else func_name
+
+        merged, local_vars, global_vars, types = extract_variables(
+            frame.f_locals, frame.f_globals, is_module
         )
 
-        run_command = (
-            "run < " + input_path
-            + " > " + output_path
-            + " 2> " + error_path
-        )
+        if event == "line":
+            call_key = call_id or 0
+            finalize_pending_if(call_key, line_number)
 
-        debug_command = [
-            "gdb",
-            "-q",
-            "--batch",
-            "-ex", "set pagination off",
-            "-ex", "set confirm off",
-            "-ex", "set auto-load python-scripts off",
-            "-ex", "set disable-randomization off",
-            "-ex", gdb_command,
-            "-ex", run_command,
-            "--args",
-            executable_path
-        ]
+            # Pop loops that have exited
+            stack = active_loops.setdefault(call_key, [])
+            while stack and not (stack[-1]["start"] <= line_number <= stack[-1]["end"]):
+                stack.pop()
 
-        try:
-            debug_result = subprocess.run(
-                debug_command,
-                capture_output=True,
-                text=True,
-                timeout=DEBUG_TIMEOUT
-            )
-        except subprocess.TimeoutExpired:
-            return make_result(
-                "error",
-                error={
-                    "type": "ExecutionTimeout",
-                    "message": "C++ execution exceeded the time limit."
+            metadata = {}
+            if line_number in loop_lines:
+                spec = loop_lines[line_number]
+                iter_key = (call_key, line_number)
+                iteration = loop_iterations.get(iter_key, 0) + 1
+                loop_iterations[iter_key] = iteration
+                if not stack or stack[-1]["start"] != line_number:
+                    stack.append({"start": line_number, "end": spec["endLine"], "kind": spec["kind"]})
+                metadata = {
+                    "loopLine": line_number,
+                    "loopKind": spec["kind"],
+                    "iteration": iteration,
+                    "phase": "condition",
                 }
-            )
-
-        try:
-            with open(output_path, "r") as output_file:
-                output = output_file.read()
-        except Exception:
-            output = ""
-
-        try:
-            with open(error_path, "r") as error_file:
-                error_output = error_file.read()
-        except Exception:
-            error_output = ""
-
-        try:
-            with open(events_path, "r") as events_file:
-                events = json.load(events_file)
-        except Exception:
-            events = {"events": [], "truncated": False}
-
-        gdb_output = debug_result.stdout + "\n" + debug_result.stderr
-
-        if "Program received signal" in gdb_output:
-            return make_result(
-                "error",
-                events=events,
-                output=output,
-                error_output=error_output,
-                error={
-                    "type": "RuntimeError",
-                    "message": "The C++ program stopped because of a runtime signal."
+            elif stack:
+                top_loop = stack[-1]
+                iteration = loop_iterations.get((call_key, top_loop["start"]), 1)
+                metadata = {
+                    "loopLine": top_loop["start"],
+                    "loopKind": top_loop["kind"],
+                    "iteration": iteration,
+                    "phase": "body",
                 }
-            )
 
-        if debug_result.returncode != 0:
-            return make_result(
-                "error",
-                events=events,
-                output=output,
-                error_output=error_output,
-                error={
-                    "type": "DebuggerError",
-                    "message": gdb_output[-1000:]
-                }
-            )
+            event_index = len(events)
+            events.append({
+                "step": event_index + 1,
+                "type": "line",
+                "line": line_number,
+                "source": source_line,
+                "function": display_func,
+                "callId": call_id,
+                "parentCallId": parent_call_id,
+                "depth": depth,
+                "variables": merged,
+                "scopes": {"local": local_vars, "global": global_vars},
+                "types": types,
+                "metadata": metadata,
+            })
 
-        return make_result(
-            "success",
-            events=events,
-            output=output,
-            error_output=error_output
-        )
+            if line_number in if_lines:
+                pending_if[call_key] = (event_index, if_lines[line_number])
+
+            return trace_function
+
+        if event == "return":
+            call_key = call_id or 0
+            finalize_pending_if(call_key, line_number + 1)
+
+            events.append({
+                "step": len(events) + 1,
+                "type": "return",
+                "line": line_number,
+                "source": source_line,
+                "function": display_func,
+                "callId": call_id,
+                "parentCallId": parent_call_id,
+                "depth": depth,
+                "variables": merged,
+                "scopes": {"local": local_vars, "global": global_vars},
+                "types": types,
+                "returnValue": serialize_value(arg),
+                "metadata": {},
+            })
+
+            # Clean up loop counters scoped to this call
+            for k in [k for k in loop_iterations if k[0] == call_key]:
+                del loop_iterations[k]
+            active_loops.pop(call_key, None)
+
+            if call_info and call_stack and call_stack[-1]["callId"] == call_id:
+                call_stack.pop()
+            frame_to_call.pop(frame_key, None)
+            return trace_function
+
+        if event == "exception":
+            exc_type, exc_val, _ = arg
+            events.append({
+                "step": len(events) + 1,
+                "type": "error",
+                "line": line_number,
+                "source": source_line,
+                "function": display_func,
+                "callId": call_id,
+                "parentCallId": parent_call_id,
+                "depth": depth,
+                "variables": merged,
+                "scopes": {"local": local_vars, "global": global_vars},
+                "types": types,
+                "metadata": {
+                    "exception": exc_type.__name__,
+                    "message": str(exc_val)[:300],
+                },
+            })
+            return trace_function
+
+        return trace_function
+
+    stdout_buffer = LimitedOutput(MAX_OUTPUT_CHARS)
+    stderr_buffer = LimitedOutput(MAX_OUTPUT_CHARS)
+
+    original_stdin = sys.stdin
+    execution_error = None
+    namespace = {"__name__": "__main__"}
+
+    try:
+        compiled_code = compile(code, "<user_code>", "exec")
+        sys.stdin = io.StringIO(user_input)
+
+        with redirect_stdout(stdout_buffer), redirect_stderr(stderr_buffer):
+            sys.settrace(trace_function)
+            try:
+                exec(compiled_code, namespace)
+            finally:
+                sys.settrace(None)
+
+    except BaseException as error:
+        tb_entries = traceback.extract_tb(error.__traceback__)
+        user_line = None
+        for entry in reversed(tb_entries):
+            if entry.filename == "<user_code>":
+                user_line = entry.lineno
+                break
+        execution_error = {
+            "type": type(error).__name__,
+            "message": str(error)[:500],
+            "line": user_line,
+            "traceback": "".join(
+                traceback.format_exception(type(error), error, error.__traceback__)
+            )[-3000:],
+        }
+    finally:
+        sys.settrace(None)
+        sys.stdin = original_stdin
+
+    return {
+        "status": "error" if execution_error else "success",
+        "events": events,
+        "eventCount": len(events),
+        "truncated": truncated,
+        "output": stdout_buffer.getvalue(),
+        "errorOutput": stderr_buffer.getvalue(),
+        "outputTruncated": stdout_buffer.truncated or stderr_buffer.truncated,
+        "error": execution_error,
+    }
 
 
-def main():
+if __name__ == "__main__":
     try:
         request = json.load(sys.stdin)
-        result = trace_cpp(request)
-
+        result = run_trace(request)
     except Exception as error:
         result = {
             "status": "error",
@@ -448,12 +518,7 @@ def main():
             "error": {
                 "type": type(error).__name__,
                 "message": str(error)[:500],
-                "traceback": traceback.format_exc()[-3000:]
-            }
+            },
         }
 
     print(json.dumps(result, allow_nan=False))
-
-
-if __name__ == "__main__":
-    main()

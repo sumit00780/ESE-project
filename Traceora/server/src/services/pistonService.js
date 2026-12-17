@@ -29,7 +29,87 @@ const pistonClient = axios.create({
     timeout: 20000,
 });
 
-async function executeCode({ code, language, input = "" }) {
+function bundleMultiFileSource({ language, code, fileName, files }) {
+    if (!Array.isArray(files) || files.length <= 1) {
+        return code;
+    }
+
+    if (language === "java") {
+        const importSet = new Set();
+        const helperBlocks = [];
+        const entryLines = [];
+
+        const processJavaSource = (src, isEntry) => {
+            const out = [];
+            for (const line of String(src).split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (/^package\s+[\w.]+;\s*$/.test(trimmed)) continue;
+                if (/^import\s+[\w.*]+;\s*$/.test(trimmed)) {
+                    importSet.add(trimmed);
+                    continue;
+                }
+                if (!isEntry) {
+                    out.push(line.replace(/^\s*public\s+(?=(?:abstract\s+|final\s+)?(?:class|interface|enum|record)\b)/, ""));
+                } else {
+                    out.push(line);
+                }
+            }
+            return out.join("\n");
+        };
+
+        const entryText = processJavaSource(code, true);
+        entryLines.push(entryText);
+
+        for (const f of files) {
+            const fname = String(f.fileName || f.name || "");
+            if (!fname.toLowerCase().endsWith(".java")) continue;
+            if (fileName && fname === fileName) continue;
+            const raw = String(f.sourceCode ?? f.content ?? "");
+            if (raw.trim() === code.trim()) continue;
+            helperBlocks.push(processJavaSource(raw, false));
+        }
+
+        return [...importSet, "", ...entryLines, "", ...helperBlocks].join("\n");
+    }
+
+    if (language === "cpp") {
+        const headerMap = new Map();
+        const extraCpp = [];
+        for (const f of files) {
+            const fname = String(f.fileName || f.name || "");
+            const lower = fname.toLowerCase();
+            const content = String(f.sourceCode ?? f.content ?? "");
+            if (/\.(h|hpp|hh|hxx)$/.test(lower)) {
+                headerMap.set(fname, content);
+                const base = fname.split(/[\\/]/).pop();
+                if (!headerMap.has(base)) headerMap.set(base, content);
+            } else if (/\.(cpp|cc|cxx)$/.test(lower) && (!fileName || fname !== fileName) && content.trim() !== code.trim()) {
+                extraCpp.push({ fname, content });
+            }
+        }
+
+        const included = new Set();
+        const resolveIncludes = (src) =>
+            String(src).replace(/^\s*#include\s+"([^"]+)"\s*$/gm, (match, incPath) => {
+                const key = headerMap.has(incPath) ? incPath : incPath.split(/[\\/]/).pop();
+                if (!headerMap.has(key)) return match;
+                if (included.has(key)) return "";
+                included.add(key);
+                const cleaned = headerMap
+                    .get(key)
+                    .replace(/^\s*#pragma\s+once\s*$/gm, "");
+                return resolveIncludes(cleaned);
+            });
+
+        const resolvedEntry = resolveIncludes(code);
+        const resolvedExtras = extraCpp.map((x) => resolveIncludes(x.content));
+        return [resolvedEntry, ...resolvedExtras].join("\n\n");
+    }
+
+    return code;
+}
+
+async function executeCode({ code, language, input = "", fileName = null, files = null }) {
     const config = LANGUAGE_CONFIG[language];
 
     if (!config) {
@@ -66,17 +146,26 @@ async function executeCode({ code, language, input = "" }) {
         throw error;
     }
 
+    // Build execution payload (bundle multi-file Java/C++ project units cleanly when >1 source file)
+    const effectiveCode = bundleMultiFileSource({ language, code, fileName, files });
+    let entryName = config.filename;
+    if (language === "java") {
+        const match = effectiveCode.match(/\bpublic\s+class\s+([A-Za-z_]\w*)/);
+        if (match) entryName = `${match[1]}.java`;
+    }
+    const payloadFiles = [
+        {
+            name: entryName,
+            content: effectiveCode,
+        },
+    ];
+
     // Execute code with resource limits
     const { data } = await pistonClient.post("/execute", {
         language: runtime.language,
         version: runtime.version,
 
-        files: [
-            {
-                name: config.filename,
-                content: code,
-            },
-        ],
+        files: payloadFiles,
 
         stdin: input,
 

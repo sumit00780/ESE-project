@@ -14,9 +14,11 @@ const {
 const {
     executeCppTrace,
 } = require("../services/cppTraceService");
+const { validateWorkspaceFile } = require("../config/languageSupport");
 
 async function traceCode(req, res) {
-    const { code, language, input = "" } = req.body ?? {};
+    const { code, language: rawLanguage, input = "", fileName = null } = req.body ?? {};
+    const language = typeof rawLanguage === "string" ? rawLanguage.trim().toLowerCase() : "";
 
     // Validate code
     if (typeof code !== "string" || !code.trim()) {
@@ -43,6 +45,18 @@ async function traceCode(req, res) {
         return res.status(400).json({
             error: "Tracing currently supports Python, JavaScript, Java and C++.",
         });
+    }
+
+    if (fileName !== null && fileName !== undefined) {
+        const validation = validateWorkspaceFile({
+            fileName: String(fileName),
+            sourceCode: code,
+            declaredLanguage: language,
+            requireExecutable: true,
+        });
+        if (!validation.ok) {
+            return res.status(validation.status).json({ error: validation.error });
+        }
     }
 
     // Validate input
@@ -76,7 +90,15 @@ async function traceCode(req, res) {
     } catch (error) {
         console.error("Trace execution error:", error);
 
-        return res.status(500).json({
+        const statusCode = error.status || 500;
+        const errorType =
+            statusCode === 504
+                ? "TimeoutError"
+                : statusCode === 503
+                    ? "ServiceUnavailable"
+                    : "ExecutionError";
+
+        return res.status(statusCode).json({
             status: "error",
             events: [],
             eventCount: 0,
@@ -85,7 +107,7 @@ async function traceCode(req, res) {
             errorOutput: "",
             outputTruncated: false,
             error: {
-                type: "ExecutionError",
+                type: errorType,
                 message: error.message || "Code tracing failed.",
             },
         });

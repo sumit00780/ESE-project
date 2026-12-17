@@ -1,11 +1,11 @@
+import apiClient from "./apiClient";
 
-import axios from "axios";
-
-export async function traceCode({ code, language, input }) {
-  const { data } = await axios.post("/api/trace", {
+export async function traceCode({ code, language, input, fileName = null }) {
+  const { data } = await apiClient.post("/trace", {
     code,
     language,
     input,
+    fileName,
   });
 
   return data;

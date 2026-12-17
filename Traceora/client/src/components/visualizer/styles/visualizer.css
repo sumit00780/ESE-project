@@ -1,167 +1,1433 @@
-
 .arrayVisualizer {
   width: 100%;
-  padding: 20px;
+  padding: 16px;
   box-sizing: border-box;
-  color: #e5e7eb;
-  background: #1b1d23;
-  border: 1px solid #30343d;
-  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .visualizerHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
 }
 
 .visualizerHeader h3 {
-  margin: 0 0 6px;
-  font-size: 17px;
+  margin: 0 0 3px;
+  font-size: 14px;
+  color: var(--text-strong);
 }
 
 .visualizerVariableName {
-  color: #9299a6;
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .arrayMetadata {
-  padding: 7px 12px;
-  color: #93c5fd;
-  background: #263449;
+  padding: 5px 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.swapBanner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber);
+  color: var(--amber-text);
+  font-size: 12px;
+}
+
+.sortingBarsContainer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  min-height: 128px;
+  padding: 14px 10px 8px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.sortingBarSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 34px;
+}
+
+.sortingBarValue {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  font-family: monospace;
+}
+
+.sortingBar {
+  width: 28px;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--accent);
+  transition: height 240ms ease, transform 240ms ease, background 200ms ease;
+}
+
+.sortingBar.isPointed {
+  background: var(--purple);
+}
+
+.sortingBar.isChanged {
+  background: var(--amber);
+}
+
+.sortingBar.isSwapped {
+  background: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
 }
 
 .arrayElements {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
+}
+
+.arrayElementSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.arrayPointerRow {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.arrayPointerTag {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-family: monospace;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .arrayElement {
-  min-width: 75px;
+  min-width: 64px;
   overflow: hidden;
   text-align: center;
-  background: #252a33;
-  border: 1px solid #3a414d;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
+  transition: background 200ms ease, border-color 200ms ease, transform 240ms ease;
 }
 
 .arrayElementValue {
-  padding: 18px 12px;
-  color: #e5e7eb;
-  font-size: 18px;
-  font-weight: 600;
+  padding: 12px 10px;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .arrayElementIndex {
-  padding: 7px 5px;
-  color: #9ca3af;
-  background: #171a20;
-  border-top: 1px solid #3a414d;
-  font-size: 11px;
+  padding: 5px 4px;
+  color: var(--muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  font-family: monospace;
 }
 
 .arrayElementActive {
-  background: #183d30;
-  border: 2px solid #22c55e;
-  transform: translateY(-4px);
+  background: var(--green-soft);
+  border: 2px solid var(--green);
+  transform: translateY(-3px);
 }
 
-.arrayElementActive .arrayElementValue {
-  color: #86efac;
+.arrayElementChanged {
+  border: 2px solid var(--amber);
+  background: var(--amber-soft);
+  transform: translateY(-2px);
 }
 
-.visualizerEmpty {
-  padding: 30px;
-  color: #9299a6;
-  text-align: center;
-  border: 1px dashed #555d6b;
-  border-radius: 8px;
+.arrayElementSwapped {
+  border: 2px solid var(--green);
+  background: var(--green-soft);
 }
 
-/* Recursion Tree */
+@keyframes swapSlideRight {
+  0% { transform: translateX(-18px) translateY(-6px); }
+  100% { transform: translateX(0) translateY(-2px); }
+}
 
-.recursionTree {
+@keyframes swapSlideLeft {
+  0% { transform: translateX(18px) translateY(-6px); }
+  100% { transform: translateX(0) translateY(-2px); }
+}
+
+.swapMoveRight {
+  animation: swapSlideRight 280ms ease-out;
+}
+
+.swapMoveLeft {
+  animation: swapSlideLeft 280ms ease-out;
+}
+
+.dsInlineHistory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.dsHistoryChip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+  font-family: monospace;
+}
+
+/* 2D Matrix */
+.matrixGrid {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 0;
+  gap: 6px;
   overflow-x: auto;
 }
 
-.recursionNodeWrapper {
+.matrixRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.matrixRowIndex {
+  min-width: 34px;
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.matrixCell {
+  min-width: 46px;
+  padding: 7px 6px;
+  text-align: center;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.matrixCellValue {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.matrixCellCoord {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* Linked List */
+.linkedListTrack {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 6px 2px;
+}
+
+.llNodeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  transition: border-color 200ms ease, transform 200ms ease, background 200ms ease;
+}
+
+.llNodeActive {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-2px);
+}
+
+.llNodeNew {
+  border: 2px solid var(--green);
+  background: var(--green-soft);
+}
+
+.llNodeChanged {
+  border: 2px solid var(--amber);
+  background: var(--amber-soft);
+}
+
+.llNodeBadges, .queueBadges {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  min-height: 16px;
+  flex-wrap: wrap;
+}
+
+.dsBadge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.dsBadge.head {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.dsBadge.tail {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.llNodeBody {
+  display: flex;
+  align-items: stretch;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.llNodeData {
+  padding: 9px 13px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-strong);
+  background: var(--surface-sunken);
+}
+
+.llNodeNext {
+  padding: 9px 8px;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--muted);
+  border-left: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.llArrow {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.llNullBox {
+  padding: 7px 11px;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Stack & Queue */
+.stackQueueLayout {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(170px, 230px);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .stackQueueLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stackContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  background: var(--surface);
+  min-height: 110px;
+}
+
+.stackItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+
+.stackItemTop {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.stackItemValue {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.stackItemMeta {
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--muted);
+}
+
+.queueLane {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border-top: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.queueItem {
+  min-width: 72px;
+  text-align: center;
+  padding-top: 6px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.queueFront {
+  border-color: var(--green);
+}
+
+.queueRear {
+  border-color: var(--amber);
+}
+
+.dsHistoryBox {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dsHistoryBox h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.dsHistoryBox ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.dsHistoryBox li {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  font-family: monospace;
+}
+
+.opStep {
+  color: var(--accent);
+}
+
+/* Tree & Graph SVG */
+.graphLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendItem .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 2px solid var(--accent);
+  background: var(--surface-raised);
+}
+
+.legendItem .dot.frontier {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.legendItem .dot.active {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.legendItem .dot.visited {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.svgCanvasScroll {
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.dsSvgCanvas {
+  max-width: 100%;
+  height: auto;
+}
+
+.dsSvgArrowFill {
+  fill: var(--accent);
+}
+
+.dsSvgEdge {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.dsSvgEdge.isTraversed {
+  stroke: var(--green);
+  stroke-width: 2.5;
+}
+
+.dsSvgEdgeLabel {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.dsSvgNode {
+  fill: var(--surface-raised);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.dsSvgNode.isRoot {
+  stroke: var(--purple);
+  stroke-width: 2.5;
+}
+
+.dsSvgNode.isLeaf {
+  stroke-dasharray: 4 2;
+}
+
+.dsSvgNode.isFrontier {
+  fill: var(--amber-soft);
+  stroke: var(--amber);
+  stroke-width: 2.5;
+}
+
+.dsSvgNode.isVisited {
+  fill: var(--green-soft);
+  stroke: var(--green);
+}
+
+.dsSvgNode.isActive {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.dsSvgNodeText {
+  fill: var(--text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.dsSvgTag {
+  fill: var(--purple);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.visualizerEmpty {
+  padding: 20px;
+  color: var(--muted);
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+/* Hierarchical Visual Recursion Tree */
+.recursionTree {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.recursionNode {
-  min-width: 220px;
-  max-width: 420px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-color, #3a3a3a);
-  border-radius: 10px;
-  background: var(--panel-bg, #1e1e1e);
-  transition: border-color 0.2s, background 0.2s;
+.recursionSummaryBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
 }
 
-.recursionNodeActive {
-  border: 2px solid #3b82f6;
-  background: rgba(59, 130, 246, 0.12);
+.recursionTip {
+  margin-left: auto;
+  color: var(--accent);
 }
 
-.recursionNodeReturned {
-  border-color: #22c55e;
+.recursionGraphScroll {
+  overflow: auto;
+  max-height: 450px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
 }
 
-.recursionNodeHeader {
+.recursionGraphStage {
+  position: relative;
+}
+
+.recursionEdgesSvg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.recursionEdgePath {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.recursionEdgePath.returned {
+  stroke: var(--green);
+  stroke-width: 2;
+}
+
+.recursionTreeCard {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+
+.recursionTreeCard:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.recursionTreeCard.isActive {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.recursionTreeCard.isReturned {
+  border-color: var(--green);
+}
+
+.recursionTreeCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.recursionTreeCardTop strong {
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recursionTreeCardSub {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.recursionNodeHeader span {
-  font-size: 11px;
-  color: #a1a1aa;
-}
-
-.recursionArguments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.recursionArguments span {
-  padding: 4px 8px;
-  border-radius: 5px;
-  background: rgba(148, 163, 184, 0.12);
-  font-size: 12px;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--muted);
   font-family: monospace;
 }
 
-.recursionReturn {
-  margin-top: 10px;
-  color: #22c55e;
-  font-size: 12px;
-  font-family: monospace;
+.recursionReturnInline {
+  color: var(--green-text);
+  font-weight: 700;
+}
+
+.recursionStatusPill {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.recursionStatusPill.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.recursionStatusPill.returned {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.recursionStatusPill.waiting {
+  background: var(--surface);
+  color: var(--muted);
 }
 
 .recursionEmpty {
   padding: 20px;
   text-align: center;
-  color: #999;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+
+/* Indented Hierarchical Recursion Tree with Orthogonal Connectors */
+.recursionMetrics {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.recursionMetrics strong {
+  color: var(--text-strong);
+}
+
+.recModeSwitch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.recModeSwitch button {
+  padding: 3px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.recModeSwitch button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.recIndentedScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 460px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.recBranch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recChildrenGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 1.5px solid var(--border);
+}
+
+.recRowCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.recRowCard:hover {
+  border-color: var(--accent);
+}
+
+.recRowCard.isActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.recRowCard.isReturned {
+  border-color: var(--green);
+}
+
+.recRowLeft,
+.recRowRight {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.recCallId {
+  font-size: 10px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  color: var(--muted);
+}
+
+.recSignature {
+  font-size: 12px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recTag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--purple-soft);
+  color: var(--purple-text);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.recReturnValue {
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green-text);
+}
+
+
+.llSiblingSection {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.llSiblingSection h4 {
+  margin: 0 0 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.llSiblingList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.llSiblingRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.llSiblingRow code {
+  font-family: Consolas, "Cascadia Code", monospace;
+  color: var(--code-text);
+  overflow-wrap: anywhere;
+}
+
+
+/* Linked List Pointer Rewiring & Disconnection Stage */
+.llActionStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.llActionPill {
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.llActionPill.disconnect {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-text);
+}
+
+.llActionPill.connect {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.llActionPill.move {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.llActionPill.new {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
+.llStageScroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 6px 2px;
+}
+
+.llStage {
+  position: relative;
+}
+
+.llEdgesSvg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.llMarkerNormal {
+  fill: var(--accent);
+}
+
+.llMarkerNew {
+  fill: var(--green);
+}
+
+.llEdgeLine {
+  stroke: var(--accent);
+  stroke-width: 2;
+  transition: stroke 180ms ease;
+}
+
+.llEdgeLine.isReversed {
+  stroke: var(--purple);
+}
+
+.llEdgeLine.isNew {
+  stroke: var(--green);
+  stroke-width: 2.8;
+  stroke-dasharray: 6 3;
+  animation: llDashFlow 600ms linear infinite;
+}
+
+@keyframes llDashFlow {
+  to { stroke-dashoffset: -18; }
+}
+
+.llEdgeBroken {
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0.9;
+}
+
+.llCutBadgeBg {
+  fill: var(--red);
+}
+
+.llCutBadgeText {
+  fill: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.llNodeSlot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.llPointerStack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 3px;
+  height: 32px;
+  padding-bottom: 4px;
+}
+
+.llPtrPill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-weight: 700;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.llPtrPill.isPrimary {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.llPtrPill.isMoved {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--amber-text);
+}
+
+.llPtrPill.isNull {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.llNodeCardStage {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  background: var(--surface-raised);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.llNodeCardStage.isActive {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.llNodeCardStage.isNew {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 2px var(--purple-soft);
+}
+
+.llNodeCardStage.isRewired {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
+}
+
+.llNodeCardStage .llNodeData {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 4px 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-strong);
+  background: var(--surface-sunken);
+}
+
+.llNodeNextSlot {
+  width: 26px;
+  display: grid;
+  place-items: center;
+  border-left: 1px solid var(--border);
   font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.llNodeNextSlot.isNull {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.llNullPointersBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+
+/* Disjoint Set Union (DSU) Visualizer */
+.dsuOperationBox {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dsuOpHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-strong);
+}
+
+.dsuOpBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dsuOpMuted {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dsuOpDetails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dsuDetailLine {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  color: var(--text);
+}
+
+.dsuDetailLine.isHighlight {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.dsuDetailLine.isRank {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.dsuDetailLine.isReturn {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
+.dsuComponentsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.dsuCompChip {
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dsSvgEdge.dsuEdgeNew {
+  stroke: var(--green);
+  stroke-width: 2.6;
+}
+
+.dsSvgEdge.dsuEdgePath {
+  stroke: var(--amber);
+  stroke-width: 2.4;
+  stroke-dasharray: 5 3;
+}
+
+.dsSvgNode.dsuNodeUpdated {
+  stroke: var(--green);
+  stroke-width: 2.6;
+}
+
+.dsSvgNode.isTrieEnd {
+  stroke: var(--green);
+  stroke-width: 2.4;
+}
+
+.dsuArraysGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.dsuArrayBlock {
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dsuArrayBlock h4 {
+  margin: 0 0 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.dsuMiniCells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dsuMiniCell {
+  min-width: 36px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: Consolas, "Cascadia Code", monospace;
+}
+
+.dsuMiniCell.isActive {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.dsuMiniCell.isChanged {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.dsuMiniCell.isRankChanged {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+}
+
+.dsuCellVal {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.dsuCellIdx {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+/* Hash Table / Map Visualizer */
+.hashTableGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hashBucketRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.hashBucketRow.isNew {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.hashBucketRow.isUpdated {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.hashBucketRow.isLookup {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.hashBucketIdx {
+  font-size: 10px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  color: var(--muted);
+  min-width: 24px;
+}
+
+.hashKey {
+  font-weight: 700;
+  color: var(--text-strong);
+  font-family: Consolas, "Cascadia Code", monospace;
+}
+
+.hashArrow {
+  color: var(--muted);
+}
+
+.hashVal {
+  color: var(--code-text);
+  font-family: Consolas, "Cascadia Code", monospace;
+  overflow-wrap: anywhere;
+}
+
+.hashTag {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.hashTag.new {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+
+.hashTag.upd {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.hashTag.hit {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Coordinated Multi-Structure & Advanced Heap / SegTree Styles */
+.multiDsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.multiDsCompanion {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.dsSvgNode.heapNodeStale {
+  stroke: var(--red);
+  stroke-dasharray: 4 2;
+}
+
+.heapStaleTag,
+.segLazyTag {
+  font-size: 9px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-weight: 700;
+  fill: var(--amber-text);
+}
+
+.dsuMiniCell.heapCellStale {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+
+.dsSvgEdge.isCurrentEdge {
+  stroke: var(--amber);
+  stroke-width: 3;
+}
+
+.dsSvgEdge.isRelaxedEdge {
+  stroke: var(--green);
+  stroke-width: 3.4;
 }
